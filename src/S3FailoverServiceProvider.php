@@ -53,11 +53,12 @@ class S3FailoverServiceProvider extends ServiceProvider
 
             if (config('s3-failover.schedule.enabled', true)) {
                 $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {
+                    $cron = config('s3-failover.schedule.cron');
                     $minutes = max(1, (int) config('s3-failover.schedule.every_minutes', 5));
                     $limit = max(1, (int) config('s3-failover.schedule.limit', 200));
 
                     $event = $schedule->command('storage:sync-failover', ['--limit' => $limit])
-                        ->cron("*/{$minutes} * * * *");
+                        ->cron(is_string($cron) && trim($cron) !== '' ? trim($cron) : "*/{$minutes} * * * *");
 
                     $overlap = (int) config('s3-failover.schedule.without_overlapping', 10);
                     if ($overlap > 0) {
