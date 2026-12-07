@@ -50,6 +50,33 @@ Schedule::command('storage:sync-failover')
     ->onOneServer();
 ```
 
+## Docker and persistent volumes
+
+When running in Docker (or with separate web, queue worker, and scheduler
+containers), mount a **shared persistent volume** at the fallback disk root
+(`storage/app/s3-failover`) on every container that writes, serves, or syncs
+files:
+
+```yaml
+services:
+  app:
+    volumes:
+      - s3_failover:/var/www/html/storage/app/s3-failover
+  worker:
+    volumes:
+      - s3_failover:/var/www/html/storage/app/s3-failover
+  scheduler:
+    volumes:
+      - s3_failover:/var/www/html/storage/app/s3-failover
+
+volumes:
+  s3_failover:
+```
+
+Without a shared persistent volume, staged files written by web or queue
+containers won't be visible to `storage:sync-failover` or download requests on
+other containers, and will be lost on container restart or redeploy.
+
 ## Events
 
 Listen for package events to wire up custom alerts or incident tracking:
