@@ -41,21 +41,38 @@ Configure your `s3`, `s3-primary`, and `s3-staging` disks in
 ],
 ```
 
-Schedule the backlog drain command in `routes/console.php`:
+The package **automatically schedules** `storage:sync-failover` every 5 minutes
+(`withoutOverlapping(10)` and `onOneServer()`). You can customize or disable
+auto-scheduling in `config/s3-failover.php` (or via `S3_FAILOVER_SCHEDULE_ENABLED=false`).
+
+## Using another remote disk as the failover
+
+The `fallback` disk does not have to be `local`—it can be **any Laravel
+filesystem disk** (Cloudflare R2, DigitalOcean Spaces, Backblaze B2, MinIO,
+SFTP, or a secondary S3 bucket in another region):
 
 ```php
-Schedule::command('storage:sync-failover')
-    ->everyFiveMinutes()
-    ->withoutOverlapping(10)
-    ->onOneServer();
+'s3-staging' => [
+    'driver' => 's3',
+    'key' => env('R2_ACCESS_KEY_ID'),
+    'secret' => env('R2_SECRET_ACCESS_KEY'),
+    'region' => 'auto',
+    'bucket' => env('R2_BUCKET'),
+    'endpoint' => env('R2_ENDPOINT'),
+    'use_path_style_endpoint' => true,
+    'throw' => false,
+],
 ```
+
+Using a remote object store as `fallback` avoids needing a shared Docker volume
+across containers.
 
 ## Docker and persistent volumes
 
-When running in Docker (or with separate web, queue worker, and scheduler
-containers), mount a **shared persistent volume** at the fallback disk root
-(`storage/app/s3-failover`) on every container that writes, serves, or syncs
-files:
+When using a **local** `fallback` disk in Docker (or with separate web, queue
+worker, and scheduler containers), mount a **shared persistent volume** at the
+fallback disk root (`storage/app/s3-failover`) on every container that writes,
+serves, or syncs files:
 
 ```yaml
 services:

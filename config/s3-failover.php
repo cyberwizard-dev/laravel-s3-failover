@@ -19,4 +19,12 @@ return [
         'name' => env('S3_FAILOVER_ROUTE_NAME', 'storage.failover.download'),
         'middleware' => ['signed'],
     ],
+
+    'schedule' => [
+        'enabled' => env('S3_FAILOVER_SCHEDULE_ENABLED', true),
+        'every_minutes' => (int) env('S3_FAILOVER_SCHEDULE_MINUTES', 5),
+        'without_overlapping' => (int) env('S3_FAILOVER_SCHEDULE_OVERLAP', 10),
+        'on_one_server' => env('S3_FAILOVER_SCHEDULE_ONE_SERVER', true),
+        'limit' => (int) env('S3_FAILOVER_SYNC_LIMIT', 200),
+    ],
 ];

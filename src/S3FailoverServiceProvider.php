@@ -4,6 +4,7 @@ namespace Cyberwizard\S3Failover;
 
 use Cyberwizard\S3Failover\Console\SyncS3FailoverCommand;
 use Cyberwizard\S3Failover\Http\Controllers\FailoverDownloadController;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\ServiceProvider;
@@ -49,6 +50,25 @@ class S3FailoverServiceProvider extends ServiceProvider
             $this->commands([
                 SyncS3FailoverCommand::class,
             ]);
+
+            if (config('s3-failover.schedule.enabled', true)) {
+                $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {
+                    $minutes = max(1, (int) config('s3-failover.schedule.every_minutes', 5));
+                    $limit = max(1, (int) config('s3-failover.schedule.limit', 200));
+
+                    $event = $schedule->command('storage:sync-failover', ['--limit' => $limit])
+                        ->cron("*/{$minutes} * * * *");
+
+                    $overlap = (int) config('s3-failover.schedule.without_overlapping', 10);
+                    if ($overlap > 0) {
+                        $event->withoutOverlapping($overlap);
+                    }
+
+                    if (config('s3-failover.schedule.on_one_server', true)) {
+                        $event->onOneServer();
+                    }
+                });
+            }
         }
     }
 }

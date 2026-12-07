@@ -7,6 +7,7 @@ use Cyberwizard\S3Failover\Events\S3FailoverSyncDeferred;
 use Cyberwizard\S3Failover\Events\S3FailoverSyncRecovered;
 use Cyberwizard\S3Failover\FailoverFilesystemAdapter;
 use Cyberwizard\S3Failover\S3Connection;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
 use League\Flysystem\Filesystem;
@@ -77,6 +78,15 @@ class S3FailoverTest extends TestCase
 
         $this->assertTrue(Storage::disk('s3-staging')->exists('faces/pending.jpg'));
         Event::assertDispatched(S3FailoverSyncDeferred::class, fn (S3FailoverSyncDeferred $e) => $e->stagedCount === 1);
+    }
+
+    public function test_package_automatically_schedules_sync_command(): void
+    {
+        $schedule = $this->app->make(Schedule::class);
+        $events = collect($schedule->events())
+            ->filter(fn ($event) => str_contains((string) $event->command, 'storage:sync-failover'));
+
+        $this->assertCount(1, $events);
     }
 
     private function makeFailover(FlysystemAdapter $adapter): FailoverFilesystemAdapter
